@@ -35,7 +35,7 @@ EyeCare is a macOS menubar application that reminds users to take regular breaks
 
 ### Managers
 
-- [`BackgroundImageManager.swift`](EyeCare/BackgroundImageManager.swift) - Singleton that loads background images from a local `background/` directory (bg0.jpg through bg7.jpg). Falls back to the system desktop wallpaper, then to a built-in asset.
+- [`BackgroundImageManager.swift`](EyeCare/BackgroundImageManager.swift) - Singleton that loads background images from a local `background/` directory (bg0.jpg through bg7.jpg). Falls back to an image from the system `/Library/Desktop Pictures` directory, then to a programmatically generated gradient.
 - [`QuotesManager.swift`](EyeCare/QuotesManager.swift) - Singleton that manages inspirational quotes. Loads defaults per locale, supports user-customized quotes stored in a local file, and provides random quote selection.
 
 ### Localization
