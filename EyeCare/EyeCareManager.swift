@@ -125,6 +125,7 @@ class EyeCareManager: ObservableObject {
     
     // 倒计时相关
     private var nextRestSeconds: Int = 0
+    private var nextRestDeadline: Date?
     @Published var statusBarTitle: String = ""
     
     // 全局事件监控器
@@ -152,7 +153,7 @@ class EyeCareManager: ObservableObject {
     
     init() {
         loadSettingsFromConfig()
-        nextRestSeconds = calculateNextRestTime()
+        resetNextRestDeadline()
         updateStatusBarTitle()
         setupActivityMonitoring()
         setupScreenLockMonitoring()
@@ -205,7 +206,7 @@ class EyeCareManager: ObservableObject {
     private func handleConfigurationChange() {
         if isEnabled && (appState == .normal || appState == .pause) {
             currentShortRestIndex = 0
-            nextRestSeconds = calculateNextRestTime()
+            resetNextRestDeadline()
         }
         updateStatusBarTitle()
     }
@@ -256,7 +257,7 @@ class EyeCareManager: ObservableObject {
             // 从停止状态恢复到正常状态
             appState = .normal
             currentShortRestIndex = 0
-            nextRestSeconds = calculateNextRestTime()
+            resetNextRestDeadline()
             print("用户活动，从停止状态恢复到正常状态")
             
         case .pause:
@@ -304,18 +305,15 @@ class EyeCareManager: ObservableObject {
         checkUserActivity()
         // 根据当前状态处理逻辑
         if appState  == .normal {
-            // 倒计时递减
-            if nextRestSeconds > 0 {
-                nextRestSeconds -= 1
-                
-                // 倒计时结束，触发休息
-                if nextRestSeconds == 0 {
-                    triggerRest()
-                }
-                
-                // 更新状态栏
-                updateStatusBarTitle()
+            guard let deadline = nextRestDeadline else { return }
+
+            nextRestSeconds = max(0, Int(ceil(deadline.timeIntervalSinceNow)))
+            if nextRestSeconds == 0 {
+                nextRestDeadline = nil
+                triggerRest()
             }
+
+            updateStatusBarTitle()
         }
     }
 
@@ -394,6 +392,12 @@ class EyeCareManager: ObservableObject {
             // 不启用短休息：直接返回完整间隔时间
             return totalInterval
         }
+    }
+
+    private func resetNextRestDeadline() {
+        let interval = calculateNextRestTime()
+        nextRestDeadline = Date().addingTimeInterval(TimeInterval(interval))
+        nextRestSeconds = interval
     }
     
     // MARK: - 休息视图显示
@@ -477,7 +481,7 @@ class EyeCareManager: ObservableObject {
     private func resumeAfterRest() {
         // 设置为暂停状态，等待用户活动恢复
         appState = .pause
-        nextRestSeconds = calculateNextRestTime()
+        resetNextRestDeadline()
     }
     
     func dismissAllViews() {
