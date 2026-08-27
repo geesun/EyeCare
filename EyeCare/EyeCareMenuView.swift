@@ -307,6 +307,7 @@ struct EyeCareMenuView: View {
         }
         .padding()
         .frame(width: 300)
+        .fixedSize(horizontal: false, vertical: true)
     }
     
     // 获取下一个休息类型文本

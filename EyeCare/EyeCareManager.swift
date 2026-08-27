@@ -139,6 +139,7 @@ class EyeCareManager: ObservableObject {
     init() {
         loadSettingsFromConfig()
         nextRestSeconds = calculateNextRestTime()
+        updateStatusBarTitle()
         setupActivityMonitoring()
         setupScreenLockMonitoring()
         startMainTimer()
@@ -191,6 +192,7 @@ class EyeCareManager: ObservableObject {
             currentShortRestIndex = 0
             nextRestSeconds = calculateNextRestTime()
         }
+        updateStatusBarTitle()
     }
     
     // MARK: - 全局事件监控设置
@@ -434,7 +436,11 @@ class EyeCareManager: ObservableObject {
     
     
     private func updateStatusBarTitle() {
-        
+        guard isEnabled else {
+            statusBarTitle = LocalizedStrings.disabled
+            return
+        }
+
         switch appState {
             case .normal:
                 if showStatusBarCountdown && isEnabled {

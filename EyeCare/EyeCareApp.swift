@@ -19,20 +19,8 @@ struct EyeCareApp: App {
                 Image("status").resizable()
                         .frame(width: 32, height: 32)
                 
-                // 只有启用且有倒计时时才显示时间
-                if !eyeCareManager.isEnabled {
-                    Text(LocalizedStrings.disabled)
-                        .font(.system(size: 12))
-                } else if eyeCareManager.statusBarTitle == "Stop"  {
-                    Text(LocalizedStrings.stop)
-                        .font(.system(size: 12))
-                } else if eyeCareManager.statusBarTitle == "Pause" {
-                    Text(LocalizedStrings.pause)
-                        .font(.system(size: 12))
-                } else {
-                    Text(eyeCareManager.statusBarTitle)
-                        .font(.system(size: 12))
-                }
+                Text(eyeCareManager.statusBarTitle)
+                    .font(.system(size: 12))
             }
         }
         .menuBarExtraStyle(.window)
