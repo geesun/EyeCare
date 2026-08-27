@@ -16,8 +16,9 @@ class BackgroundImageManager {
     // MARK: - 获取背景图片目录
     func getBackgroundDirectory() -> String {
         let fileManager = FileManager.default
-        let currentDirectory = fileManager.currentDirectoryPath
-        return "\(currentDirectory)/background/"
+        let directoryURL = AppDataDirectory.url.appendingPathComponent("background", isDirectory: true)
+        try? fileManager.createDirectory(at: directoryURL, withIntermediateDirectories: true)
+        return directoryURL.path + "/"
     }
     
     // MARK: - 获取指定索引的背景图片

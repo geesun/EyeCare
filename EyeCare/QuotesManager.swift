@@ -153,18 +153,21 @@ class QuotesManager {
     }
     
     // MARK: - 自定义 Quotes 管理
+    private func customQuotesFileURL() -> URL {
+        return AppDataDirectory.url.appendingPathComponent("custom_quotes.txt")
+    }
+
     private func readCustomQuotesFile() -> String? {
         let fileManager = FileManager.default
-        let currentDirectory = fileManager.currentDirectoryPath
-        let quotesFilePath = "\(currentDirectory)/custom_quotes.txt"
+        let quotesFileURL = customQuotesFileURL()
         
         do {
-            if fileManager.fileExists(atPath: quotesFilePath) {
-                let content = try String(contentsOfFile: quotesFilePath, encoding: .utf8)
-                print("成功读取自定义名言文件: \(quotesFilePath)")
+            if fileManager.fileExists(atPath: quotesFileURL.path) {
+                let content = try String(contentsOf: quotesFileURL, encoding: .utf8)
+                print("成功读取自定义名言文件: \(quotesFileURL.path)")
                 return content
             } else {
-                print("自定义名言文件不存在: \(quotesFilePath)")
+                print("自定义名言文件不存在: \(quotesFileURL.path)")
                 return nil
             }
         } catch {
@@ -204,14 +207,13 @@ class QuotesManager {
     // 重置自定义 Quotes 为默认设置
     func resetCustomQuotesToDefault() -> Bool {
         let fileManager = FileManager.default
-        let currentDirectory = fileManager.currentDirectoryPath
-        let quotesFilePath = "\(currentDirectory)/custom_quotes.txt"
+        let quotesFileURL = customQuotesFileURL()
         
         do {
             // 删除自定义 Quotes 文件
-            if fileManager.fileExists(atPath: quotesFilePath) {
-                try fileManager.removeItem(atPath: quotesFilePath)
-                print("成功删除自定义名言文件: \(quotesFilePath)")
+            if fileManager.fileExists(atPath: quotesFileURL.path) {
+                try fileManager.removeItem(at: quotesFileURL)
+                print("成功删除自定义名言文件: \(quotesFileURL.path)")
             }
             
             // 重新加载（此时会使用默认 Quotes）
@@ -226,17 +228,12 @@ class QuotesManager {
     
     // 保存自定义 Quotes 到文件
     func saveCustomQuotesToFile(_ content: String) -> Bool {
-        let fileManager = FileManager.default
-        let currentDirectory = fileManager.currentDirectoryPath
-        let quotesFilePath = "\(currentDirectory)/custom_quotes.txt"
+        let quotesFileURL = customQuotesFileURL()
         
         do {
-            // 确保目录存在
-            try fileManager.createDirectory(atPath: currentDirectory, withIntermediateDirectories: true, attributes: nil)
-            
             // 保存文件
-            try content.write(toFile: quotesFilePath, atomically: true, encoding: .utf8)
-            print("成功保存自定义名言文件: \(quotesFilePath)")
+            try content.write(to: quotesFileURL, atomically: true, encoding: .utf8)
+            print("成功保存自定义名言文件: \(quotesFileURL.path)")
             
             // 重新加载自定义 Quotes
             reloadCustomQuotes()
