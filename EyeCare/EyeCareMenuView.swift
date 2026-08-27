@@ -287,23 +287,23 @@ struct EyeCareMenuView: View {
                 .onHover { hovering in
                     isHoveringQuit = hovering
                 }
-            /*
-            // 测试按钮 - 只有当主开关启用时才显示，并放在退出按钮后面
+#if DEBUG
             if manager.isEnabled {
                 Divider()
                 
                 HStack {
                     Button(LocalizedStrings.testLongRest) {
-                        manager.showLongRestView()
+                        manager.startTestLongRest()
                     }
                     
                     Spacer()
                     
                     Button(LocalizedStrings.testShortRest) {
-                        manager.showShortRestView()
+                        manager.startTestShortRest()
                     }
                 }
-            }*/
+            }
+#endif
         }
         .padding()
         .frame(width: 300)

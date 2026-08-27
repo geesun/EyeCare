@@ -7,31 +7,33 @@
 import SwiftUI
 
 struct RestView: View {
+    @ObservedObject var manager: EyeCareManager
     let isLongRest: Bool
     let duration: Int
     let backgroundImage: NSImage?
     let showQuotes: Bool
-    let onDismiss: () -> Void
     let onSkip: () -> Void
     
-    @State private var remainingTime: Int
     private var quote: String = ""
-    @State private var countdownTimer: Timer? = nil  // 添加计时器状态
     
-    init(isLongRest: Bool, duration: Int, backgroundImage: NSImage? = nil, showQuotes: Bool = true, onDismiss: @escaping () -> Void, onSkip: @escaping () -> Void) {
+    init(manager: EyeCareManager, isLongRest: Bool, duration: Int, backgroundImage: NSImage? = nil, showQuotes: Bool = true, onSkip: @escaping () -> Void) {
+        self.manager = manager
         self.isLongRest = isLongRest
         self.duration = duration
         self.backgroundImage = backgroundImage
         self.showQuotes = showQuotes
-        self.onDismiss = onDismiss
         self.onSkip = onSkip
-        self._remainingTime = State(initialValue: duration)
         self.quote = QuotesManager.shared.getCurrentRandomQuote() ?? "休息一下吧！"
         print("初始化的名言: \(self.quote)")
     }
+
+    private var remainingTime: Int {
+        manager.restRemainingSeconds
+    }
     
     var body: some View {
-        ZStack {
+        GeometryReader { proxy in
+            ZStack {
             // 背景 - 使用自定义背景图片
             if let image = backgroundImage {
                 Image(nsImage: image)
@@ -51,7 +53,7 @@ struct RestView: View {
                 .edgesIgnoringSafeArea(.all)
             }
             
-            VStack(spacing: 30) {
+                VStack(spacing: 30) {
                 // 名言 - 只有当设置启用时才显示
                 if showQuotes && !quote.isEmpty {
                     Text(quote)
@@ -86,8 +88,7 @@ struct RestView: View {
                 
                 // 跳过按钮
                 Button(action: {
-                    stopCountdown()  // 停止计时器
-                    onSkip()        // 调用跳过回调
+                    onSkip()
                 }) {
                     Text(LocalizedStrings.skipThisTime)
                         .font(.caption)
@@ -98,34 +99,12 @@ struct RestView: View {
                         .cornerRadius(5)
                 }
                 .buttonStyle(PlainButtonStyle())
+                }
+                .padding()
+                .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
             }
-            .padding()
+            .ignoresSafeArea()
         }
-        .onAppear {
-            startCountdown()
-        }
-        .onDisappear {
-            stopCountdown()  // 视图消失时清理计时器
-        }
-    }
-    
-    private func startCountdown() {
-        stopCountdown()
-        countdownTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { timer in
-            // 更新剩余时间
-            if self.remainingTime > 0 {
-                self.remainingTime -= 1
-            } else {
-                // 时间结束
-                timer.invalidate()
-                self.onDismiss()
-            }
-        }
-    }
-    
-    private func stopCountdown() {
-        countdownTimer?.invalidate()
-        countdownTimer = nil
     }
     
     private func formatTime(_ seconds: Int) -> String {

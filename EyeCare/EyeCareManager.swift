@@ -17,6 +17,13 @@ enum EyeCareAppState {
 }
 
 class EyeCareManager: ObservableObject {
+    private struct RestSession {
+        let id = UUID()
+        let isLongRest: Bool
+        let duration: Int
+        let deadline: Date
+    }
+
     // 使用配置管理器
     private let configManager = AppConfigManager.shared
     
@@ -111,6 +118,8 @@ class EyeCareManager: ObservableObject {
     // 内部状态
     private var mainTimer: Timer?        // 主计时器（每秒触发）
     private var restWindows: [NSWindow] = []
+    private var activeRestSession: RestSession?
+    @Published private(set) var restRemainingSeconds = 0
     private var idleSeconds: Int = 0     // 空闲秒数
     private var isLoadingSettings = false
     
@@ -124,9 +133,14 @@ class EyeCareManager: ObservableObject {
     
     // 锁屏检测相关
     private var lockScreenObserver: NSObjectProtocol?
+    private var screenParametersObserver: NSObjectProtocol?
     
     // 调试模式标志
+#if DEBUG
+    private let isDebugMode = true
+#else
     private let isDebugMode = false
+#endif
     private let debugInterval = 30
     private let debugShortReset = 5
     private let debugLongReset = 10
@@ -142,6 +156,7 @@ class EyeCareManager: ObservableObject {
         updateStatusBarTitle()
         setupActivityMonitoring()
         setupScreenLockMonitoring()
+        setupScreenParametersMonitoring()
         startMainTimer()
     }
     
@@ -276,7 +291,15 @@ class EyeCareManager: ObservableObject {
     // MARK: - 每秒触发的主逻辑
     private func tick() {
         guard isEnabled else { return }
-        
+
+        if let session = activeRestSession {
+            restRemainingSeconds = max(0, Int(ceil(session.deadline.timeIntervalSinceNow)))
+            if restRemainingSeconds == 0 {
+                finishRest(session)
+            }
+            return
+        }
+
         checkUserActivity()
         // 根据当前状态处理逻辑
         if appState  == .normal {
@@ -371,19 +394,35 @@ class EyeCareManager: ObservableObject {
         let duration = isDebugMode ? debugShortReset : shortRestDuration
         showRestView(isLongRest: false, duration: duration)
     }
+
+#if DEBUG
+    func startTestShortRest() {
+        appState = .inShortRest
+    }
+
+    func startTestLongRest() {
+        appState = .inLongRest
+    }
+#endif
     
     private func showRestView(isLongRest: Bool, duration: Int) {
-        // 获取所有屏幕
-        let screens = NSScreen.screens
-        
-        // 清除现有窗口
-        dismissAllViews()
-        
-        // 为每个屏幕创建全屏窗口
-        for screen in screens {
+        let session = RestSession(
+            isLongRest: isLongRest,
+            duration: duration,
+            deadline: Date().addingTimeInterval(TimeInterval(duration))
+        )
+        activeRestSession = session
+        restRemainingSeconds = duration
+        showRestWindows(for: session)
+    }
+
+    private func showRestWindows(for session: RestSession) {
+        closeRestWindows()
+
+        for screen in NSScreen.screens {
             let window = NSWindow(
                 contentRect: screen.frame,
-                styleMask: [.titled, .borderless, .fullSizeContentView],
+                styleMask: .borderless,
                 backing: .buffered,
                 defer: false,
                 screen: screen
@@ -391,35 +430,35 @@ class EyeCareManager: ObservableObject {
             
             window.isReleasedWhenClosed = false
             window.level = .screenSaver
-            window.collectionBehavior = [.fullScreenPrimary, .canJoinAllSpaces]
+            window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
             window.backgroundColor = NSColor.clear
             window.isOpaque = false
             window.ignoresMouseEvents = false
-            window.toggleFullScreen(nil)
+            window.setFrame(screen.frame, display: true)
 
             let restView = RestView(
-                isLongRest: isLongRest,
-                duration: duration,
+                manager: self,
+                isLongRest: session.isLongRest,
+                duration: session.duration,
                 backgroundImage: BackgroundImageManager.shared.getRandomBackgroundImage(),
                 showQuotes: showQuotesInRestView,
-                onDismiss: {
-                    self.dismissAllViews()
-                    // 休息结束，重新开始倒计时
-                    self.resumeAfterRest()
-                },
                 onSkip: {
-                    self.dismissAllViews()
-                    // 跳过休息，重新开始倒计时
-                    self.resumeAfterRest()
+                    self.finishRest(session)
                 }
             )
             
             window.contentView = NSHostingView(rootView: restView)
-            window.makeKeyAndOrderFront(nil)
+            window.orderFrontRegardless()
             
             restWindows.append(window)
         }
         
+    }
+
+    private func finishRest(_ session: RestSession) {
+        guard activeRestSession?.id == session.id else { return }
+        dismissAllViews()
+        resumeAfterRest()
     }
     
     // 休息结束后恢复
@@ -430,6 +469,12 @@ class EyeCareManager: ObservableObject {
     }
     
     func dismissAllViews() {
+        activeRestSession = nil
+        restRemainingSeconds = 0
+        closeRestWindows()
+    }
+
+    private func closeRestWindows() {
         restWindows.forEach { $0.close() }
         restWindows.removeAll()
     }
@@ -491,6 +536,17 @@ class EyeCareManager: ObservableObject {
             }
         }
     }
+
+    private func setupScreenParametersMonitoring() {
+        screenParametersObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: NSApplication.shared,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self, let session = self.activeRestSession else { return }
+            self.showRestWindows(for: session)
+        }
+    }
     
     // MARK: - 锁屏/解锁事件处理
     private func handleScreenLocked() {
@@ -519,6 +575,10 @@ class EyeCareManager: ObservableObject {
         if let lockObserver = lockScreenObserver {
             center.removeObserver(lockObserver)
             lockScreenObserver = nil
+        }
+
+        if let screenParametersObserver {
+            NotificationCenter.default.removeObserver(screenParametersObserver)
         }
         
         stopMainTimer()
