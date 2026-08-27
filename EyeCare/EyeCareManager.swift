@@ -300,6 +300,7 @@ class EyeCareManager: ObservableObject {
             return
         }
 
+        detectKeyboardActivity()
         checkUserActivity()
         // 根据当前状态处理逻辑
         if appState  == .normal {
@@ -315,6 +316,17 @@ class EyeCareManager: ObservableObject {
                 // 更新状态栏
                 updateStatusBarTitle()
             }
+        }
+    }
+
+    private func detectKeyboardActivity() {
+        let secondsSinceKeyPress = CGEventSource.secondsSinceLastEventType(
+            .combinedSessionState,
+            eventType: .keyDown
+        )
+
+        if secondsSinceKeyPress < 1.5 {
+            updateLastActivityTime()
         }
     }
     
